@@ -43,6 +43,14 @@ READ_ONLY = {"intake", "spec-writer", "approver", "reconciler", "reviewer-code",
 
 
 
+def _script_cmd(*parts):
+    path = str(parts[0])
+    rest = [str(p) for p in parts[1:]]
+    if sys.platform == "win32" and Path(path).exists() and not path.endswith(".exe"):
+        return [sys.executable, path] + rest
+    return [path] + rest
+
+
 def die(msg):
     print(f"agent: {msg}", file=sys.stderr)
     sys.exit(1)
@@ -325,7 +333,7 @@ def check_budget():
     queue stops starting work at `halt_at_pct`; this is the hard stop, and it is
     here because this is the only place the factory spends anything.
     """
-    res = subprocess.run([str(FACTORY / "bin" / "job"), "budget"],
+    res = subprocess.run(_script_cmd(FACTORY / "bin" / "job", "budget"),
                          capture_output=True, text=True)
     if "status: over" in res.stdout:
         die("the factory's budget ceiling is spent:\n  "
@@ -405,7 +413,7 @@ def main(argv):
         if n < len(attempts) - 1:
             time.sleep(backoff[min(n, len(backoff) - 1)])
 
-    subprocess.run([str(FACTORY / "bin" / "job"), "sync", job_id], capture_output=True)
+    subprocess.run(_script_cmd(FACTORY / "bin" / "job", "sync", job_id), capture_output=True)
     if not result["ok"]:
         die(f"{role} failed on every model ({', '.join(attempts)})")
     reply = (result["final_text"] or "").strip().splitlines()

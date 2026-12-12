@@ -18,12 +18,22 @@ and an optional `### Comments` section. Text inside an HTML comment is ignored,
 so the template at the bottom of the file is not an issue.
 """
 
-import fcntl
 import json
 import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    import fcntl as _fcntl
+    def _flock(fd, flag):
+        _fcntl.flock(fd, flag)
+    _LOCK_EX = _fcntl.LOCK_EX
+    _LOCK_UN = _fcntl.LOCK_UN
+except ImportError:
+    def _flock(fd, flag):
+        pass  # Windows: no fcntl; single-process demo makes the lock unnecessary
+    _LOCK_EX = _LOCK_UN = 0
 
 REPO = Path(__file__).resolve().parents[2]
 FACTORY = REPO / "factory"
@@ -142,11 +152,11 @@ class Lock:
 
     def __enter__(self):
         self.fh = open(FACTORY / ".issues.lock", "w")
-        fcntl.flock(self.fh, fcntl.LOCK_EX)
+        _flock(self.fh, _LOCK_EX)
         return self
 
     def __exit__(self, *exc):
-        fcntl.flock(self.fh, fcntl.LOCK_UN)
+        _flock(self.fh, _LOCK_UN)
         self.fh.close()
 
 

@@ -40,7 +40,13 @@ def say(msg):
 
 def sh(*args, stdin=None):
     """Run one of the factory's scripts. Returns (ok, stdout, stderr)."""
-    res = subprocess.run([str(a) for a in args], cwd=REPO, capture_output=True,
+    cmd = [str(a) for a in args]
+    # Windows cannot execute shebang scripts without an explicit interpreter
+    if sys.platform == "win32":
+        p = Path(cmd[0])
+        if p.exists() and not cmd[0].endswith(".exe"):
+            cmd = [sys.executable] + cmd
+    res = subprocess.run(cmd, cwd=REPO, capture_output=True,
                          text=True, input=stdin)
     return res.returncode == 0, res.stdout.strip(), res.stderr.strip()
 

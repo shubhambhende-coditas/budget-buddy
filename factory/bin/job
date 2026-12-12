@@ -27,7 +27,6 @@ Usage:
 <job> is a job id (004-dark-mode) or an issue number (12).
 """
 
-import fcntl
 import json
 import os
 import re
@@ -35,6 +34,14 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    import fcntl as _fcntl
+    def _flock(fd):
+        _fcntl.flock(fd, _fcntl.LOCK_EX)
+except ImportError:
+    def _flock(fd):
+        pass  # Windows: no fcntl; concurrency=1 makes the lock unnecessary
 
 REPO = Path(__file__).resolve().parents[2]
 FACTORY = REPO / "factory"
@@ -64,6 +71,15 @@ TERMINAL = {"merged", "rejected"}
 # whether the factory merged it or a person did mid-round.
 WAITING = {"needs-info", "needs-human"}
 CONCURRENCY = CONFIG["concurrency"]
+
+
+def _script_cmd(*parts):
+    """Return a command list that works on Windows (no shebang execution)."""
+    path = str(parts[0])
+    rest = [str(p) for p in parts[1:]]
+    if sys.platform == "win32" and Path(path).exists() and not path.endswith(".exe"):
+        return [sys.executable, path] + rest
+    return [path] + rest
 
 
 class Refused(Exception):
@@ -96,7 +112,7 @@ def gh_json(*args):
 
 def issues(*args, stdin=None):
     """factory/bin/issues: the queue in factory/issues.md."""
-    res = subprocess.run([ISSUES, *args], cwd=REPO, capture_output=True, text=True, input=stdin)
+    res = subprocess.run(_script_cmd(ISSUES, *args), cwd=REPO, capture_output=True, text=True, input=stdin)
     if res.returncode != 0 and args[0] != "replied":
         raise Refused(f"`issues {' '.join(args)}` failed: {(res.stderr or res.stdout).strip()}")
     return res
@@ -131,7 +147,7 @@ def load(job_id):
         die(f"no job {job_id}")
     if job_id not in _locks:
         _locks[job_id] = open(job_dir(job_id) / ".lock", "w")
-        fcntl.flock(_locks[job_id], fcntl.LOCK_EX)
+        _flock(_locks[job_id])
     return json.loads(path.read_text())
 
 
@@ -926,7 +942,7 @@ def cmd_merge(job):
     if merged.returncode != 0:
         git(job, "merge", "--abort", check=False)
         return fail(f"The branch conflicts with {BASE}:\n\n```\n{merged.stdout.strip()}\n```")
-    gate = subprocess.run([str(BIN / "gate"), job["id"], "--merge"], capture_output=True, text=True)
+    gate = subprocess.run(_script_cmd(BIN / "gate", job["id"], "--merge"), capture_output=True, text=True)
     if gate.returncode != 0:
         return fail(f"The gate failed after syncing with {BASE}. "
                     f"See round-{job['round']}/merge-checks.md.\n\n{gate.stdout.strip()}")
