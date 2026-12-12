@@ -5,3 +5,11 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 !static/
+/factory/jobs/
+/.worktrees/
+/.factory-runtime/
+/.opencode/agent/
+/factory/.issues.lock
+.env
+.DS_Store
+node_modules/
