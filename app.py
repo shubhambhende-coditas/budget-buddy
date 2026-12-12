@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, send_from_directory
 import sqlite3
 import os
 from datetime import datetime
@@ -26,6 +26,14 @@ def init_db():
     ''')
     conn.commit()
     conn.close()
+
+
+@app.route('/')
+def index():
+    return send_from_directory(
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static'),
+        'index.html'
+    )
 
 
 @app.route('/health')
